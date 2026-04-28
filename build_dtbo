@@ -1,0 +1,32 @@
+5️⃣ Build DTBO (CÁI BẠN THIẾU)
+Cách 1 (khuyến nghị)
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- dtbs
+
+
+📍 Output sẽ nằm tại:
+
+arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dtb
+
+Cách 2 (build riêng overlay – chỉ khi Makefile đúng)
+
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- imx_v8_defconfig
+
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+     freescale/imx93-11x11-frdm.dtb
+
+👉 Copy:
+
+scp arch/arm64/boot/dts/freescale/imx93-frdm-external-isp.dtbo \
+    root@<ip-board>:/boot/
+    
+    check root@localhost:~# cat /proc/device-tree/overlay_test/test-string                
+DTB_THERMAL_LOADED_OKroot@localhost:~# cat /proc/device-tree/overlay_test/test-s
+tring                                                                           
+root@localhost:~# cat /proc/device-tree/overlay_test/test-value                 
+root@localhost:~# hexdump -C /proc/device-tree/overlay_test/test-value          
+00000000  00 00 00 01                                       |....|              
+00000004                                                                        
+root@localhost:~# 
+
+
+

@@ -1,0 +1,344 @@
+Step 1: mkdir wn2640 
+
+Step 2: Create wn2640.c , Makefile, Kconfig in folder wn2640
+
+Step 3: Makefile content:
+# SPDX-License-Identifier: GPL-2.0-only
+obj-$(CONFIG_VIDEO_WN2640) += wn2640.o
+
+Step 4: Kconfig content:
+config VIDEO_WN2640
+	tristate "WN2640 camera sensor support"
+	help
+	  Video4Linux2 sensor driver for the WN2640
+	  MIPI CSI-2 camera sensor.
+
+Step 5: In folder ~/drivers/media/i2c. Open file Kconfig add:
+
+-source "drivers/media/i2c/wn2640/Kconfig"
+in bottom of menuconfig. 
+- menuconfig VIDEO_CAMERA_SENSOR
+	bool "Camera sensor devices"
+	depends on MEDIA_CAMERA_SUPPORT && I2C
+	select MEDIA_CONTROLLER
+	select V4L2_FWNODE
+	select VIDEO_V4L2_SUBDEV_API
+	default y
+Step 6: In folder ~/driver/media/i2c. Open file Makefile add:
+
+# SPDX-License-Identifier: GPL-2.0-only
+obj-$(CONFIG_VIDEO_WN2640) += wn2640.o/
+
+Step 7: in folder linux/linux/ open terminal:
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- imx_v8_defconfig
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc)
+Build first time.Second time don't necceserry
+
+Step 8: After first build:
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- M=drivers/media/i2c/wn2640 modules
+cdc
+Step 9: insmod /lib/modules/6.12.20/kernel/drivers/media/i2c/wn2640/wn2640.ko
+
+rm -rf /lib/modules/6.12.20/kernel/drivers/media/i2c/wn2640/wn2640.ko
+
+/boot/modules/6.12.20/kernel/drivers/media/i2c/
+/lib/modules/6.12.20/kernel/drivers/media/i2c/
+
+/boot/modules/6.12.20/kernel/drivers/media/platform/nxp
+
+step 10: 
+depmod -a
+rmmod wn2640 2>/dev/null
+modprobe wn2640
+insmod /lib/modules/6.12.20/kernel/drivers/media/i2c/wn2640/wn2640.ko
+dmesg | tail -30
+
+media-ctl -d /dev/media0 --set-v4l2 '"wn2640 2-003c":0[fmt:UYVY8_1X16/640x512]'
+media-ctl -d /dev/media0 --set-v4l2 '"csidev-4ae00000.csi":0[fmt:UYVY8_1X16/640x512]'
+media-ctl -d /dev/media0 --set-v4l2 '"csidev-4ae00000.csi":1[fmt:UYVY8_1X16/640x512]'
+media-ctl -d /dev/media0 --set-v4l2 '"crossbar":0[fmt:UYVY8_1X16/640x512]'
+media-ctl -d /dev/media0 --set-v4l2 '"mxc_isi.0":0[fmt:UYVY8_1X16/640x512]'
+
+
+media-ctl -V '"fakecam 2-003c":0 [fmt:UYVY8_1X16/640x480 field:none]'       	//sensor
+media-ctl -V '"csidev-4ae00000.csi":0 [fmt:UYVY8_1X16/640x480 field:none]'  	//CSI sink
+media-ctl -V '"csidev-4ae00000.csi":1 [fmt:UYVY8_1X16/640x480 field:none]'      //CSI source
+
+media-ctl -V '"crossbar":0 [fmt:UYVY8_1X16/640x480 field:none]'			//crossbar
+media-ctl -V '"crossbar":2 [fmt:UYVY8_1X16/640x480 field:none]'
+
+media-ctl -V '"mxc_isi.0":0 [fmt:UYVY8_1X16/640x480 field:none]'		//ISI sink
+
+v4l2-ctl -d /dev/video0 --set-fmt-video=width=640,height=480,pixelformat=YUYV,field=none  // Video node
+
+media-ctl -l "'fakecam 2-003c':0 -> 'csidev-4ae00000.csi':0 [1]"                // enable link
+
+
+media-ctl -V '"fakecam 2-003c":0 [fmt:UYVY8_1X16/640x512 field:none]'       	//sensor
+media-ctl -V '"csidev-4ae00000.csi":0 [fmt:UYVY8_1X16/640x512 field:none]'  	//CSI sink
+media-ctl -V '"csidev-4ae00000.csi":1 [fmt:UYVY8_1X16/640x512 field:none]'      //CSI source
+
+media-ctl -V '"crossbar":0 [fmt:UYVY8_1X16/640x512 field:none]'			//crossbar
+media-ctl -V '"crossbar":2 [fmt:UYVY8_1X16/640x512 field:none]'
+
+media-ctl -V '"mxc_isi.0":0 [fmt:UYVY8_1X16/640x512 field:none]'		//ISI sink
+
+v4l2-ctl -d /dev/video0 --set-fmt-video=width=640,height=512,pixelformat=YUYV,field=none  // Video node
+
+media-ctl -l "'fakecam 2-003c':0 -> 'csidev-4ae00000.csi':0 [1]"                // enable link
+
+
+
+
+media-ctl -l "'imx219 2-0010':0 -> 'csidev-4ae00000.csi':0 [1]"
+
+media-ctl -V "'imx219 2-0010':0 [fmt:SRGGB10_1X10/1920x1080]"
+
+v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=10
+
+
+
+
+
+
+media-ctl -V "'imx219 2-0010':0 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'csidev-4ae00000.csi':0 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'csidev-4ae00000.csi':1 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'crossbar':0 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'crossbar':2 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'mxc_isi.0':0 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'mxc_isi.0':1 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+
+media-ctl -r
+media-ctl -l '"imx219 2-0010":0 -> "csidev-4ae00000.csi":0 [1]'
+
+media-ctl -l '"imx219 2-0010":0 -> "csidev-4ae00000.csi":0 [1]'
+media-ctl -l '"csidev-4ae00000.csi":1 -> "crossbar":0 [1]'
+media-ctl -l '"crossbar":2 -> "mxc_isi.0":0 [1]'
+
+
+
+media-ctl -V "'imx219 2-0010':0 [fmt:SRGGB16_1X16/3280x2464 field:none]"
+media-ctl -V "'csidev-4ae00000.csi':0 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'csidev-4ae00000.csi':1 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'crossbar':0 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'crossbar':2 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'mxc_isi.0':0 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+media-ctl -V "'mxc_isi.0':1 [fmt:SRGGB10_1X10/3280x2464 field:none]"
+
+
+insmod /lib/modules/6.12.20/kernel/drivers/media/i2c/wn2640/wn2640.ko
+
+# 1. (Có thể fail – sensor thường lock format)
+media-ctl -V "'wn2640 2-003c':0 [fmt:UYVY8_1X16/640x512 field:none]"
+
+# 2. Enable link sensor -> CSI
+media-ctl -l "'wn2640 2-003c':0 -> 'csidev-4ae00000.csi':0 [1]"
+
+# 3. Set format CSI sink
+media-ctl -V "'csidev-4ae00000.csi':0 [fmt:UYVY8_1X16/640x512 field:none]"
+
+# 4. Set format CSI source
+media-ctl -V "'csidev-4ae00000.csi':1 [fmt:UYVY8_1X16/640x512 field:none]"
+
+# 5. Set format crossbar sink
+media-ctl -V "'crossbar':0 [fmt:UYVY8_1X16/640x512 field:none]"
+
+# 6. Set format crossbar source
+media-ctl -V "'crossbar':2 [fmt:UYVY8_1X16/640x512 field:none]"
+
+# 7. Set format ISI sink
+media-ctl -V "'mxc_isi.0':0 [fmt:UYVY8_1X16/640x512 field:none]"
+
+# 8. Set format ISI source
+media-ctl -V "'mxc_isi.0':1 [fmt:UYVY8_1X16/640x512 field:none]"
+
+v4l2-ctl -d /dev/video0 --set-fmt-video=width=640,height=512,pixelformat=YUYV
+
+v4l2-ctl -d /dev/video0 \
+  --stream-mmap \
+  --stream-count=1 \
+  --stream-to=frame.raw
+  
+  gst-launch-1.0 v4l2src device=/dev/video0 ! video/x-raw,format=NV12,width=640,height=512 ! jpegenc ! rtpjpegpay ! udpsink host=10.86.27.65 port=5000
+
+
+
+
+media-ctl -p
+
+v4l2-ctl -d /dev/video0 --set-fmt-video=width=640,height=512,pixelformat=RGB3
+
+
+v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=1 --stream-to=frame.yuyv
+
+v4l2-ctl -d /dev/video0 --list-formats
+
+
+echo 'file drivers/media/* +p' > /sys/kernel/debug/dynamic_debug/control
+echo 'file drivers/staging/media/* +p' > /sys/kernel/debug/dynamic_debug/control
+echo 'file drivers/media/i2c/* +p' > /sys/kernel/debug/dynamic_debug/control
+echo 'file drivers/media/platform/nxp/* +p' > /sys/kernel/debug/dynamic_debug/control
+
+
+echo 'file wn2640.c +p' > /sys/kernel/debug/dynamic_debug/control
+
+
+echo 0x1f > /sys/module/videobuf2_common/parameters/debug
+echo 0x1f > /sys/module/videobuf2_v4l2/parameters/debug
+echo 0x1f > /sys/module/v4l2_common/parameters/debug
+
+
+echo 'file mxc-mipi-csi2* +p' > /sys/kernel/debug/dynamic_debug/control
+echo 'file mxc_isi* +p' > /sys/kernel/debug/dynamic_debug/control
+
+
+echo 'file drivers/media/* +p' > /sys/kernel/debug/dynamic_debug/control && \
+echo 'file drivers/staging/media/* +p' > /sys/kernel/debug/dynamic_debug/control && \
+echo 'file drivers/media/i2c/* +p' > /sys/kernel/debug/dynamic_debug/control && \
+echo 'file drivers/media/platform/nxp/* +p' > /sys/kernel/debug/dynamic_debug/control && \
+echo 'file wn2640.c +p' > /sys/kernel/debug/dynamic_debug/control && \
+echo 0x1f > /sys/module/videobuf2_common/parameters/debug && \
+echo 0x1f > /sys/module/videobuf2_v4l2/parameters/debug && \
+echo 0x1f > /sys/module/v4l2_common/parameters/debug && \
+echo 'file mxc-mipi-csi2* +p' > /sys/kernel/debug/dynamic_debug/control && \
+echo 'file mxc_isi* +p' > /sys/kernel/debug/dynamic_debug/control
+
+
+mount -t debugfs none /sys/kernel/debug
+
+echo 'file drivers/media/* +p' > /sys/kernel/debug/dynamic_debug/control
+echo 'file drivers/media/i2c/imx219.c +p' > /sys/kernel/debug/dynamic_debug/control
+echo 'file drivers/media/platform/*dwc* +p' > /sys/kernel/debug/dynamic_debug/control
+
+
+✅ Sau đó chạy stream
+
+Ở terminal khác:
+
+
+v4l2-ctl -d /dev/video0 \
+  --set-fmt-video=width=640,height=512,pixelformat=YUYV \
+  --stream-mmap --stream-count=10
+  
+  v4l2-ctl -d /dev/video0 \
+ --set-fmt-video=width=1920,height=1080,pixelformat=RG10 \
+ --stream-mmap --stream-count=10 --stream-to=frame.raw
+ 
+ v4l2-ctl --set-fmt-video=width=3280,height=2464,pixelformat=RGGB
+
+
+scp root@192.168.1.50:/boot/modules/6.12.20/kernel/drivers/media/i2c/frame.raw .
+
+v4l2-ctl -d /dev/video0 --stream-mmap --stream-to=/dev/null
+
+
+
+❗ Bạn sẽ thấy cực kỳ rõ thứ tự kernel gọi:
+
+Ví dụ sẽ hiện:
+
+wn2640_set_fmt called
+wn2640_s_stream enable=1
+mxc-mipi-csi2: waiting for data
+mxc-mipi-csi2: timeout
+VIDIOC_STREAMON Broken pipe
+
+
+Hoặc:
+
+wn2640_s_stream không hề được gọi
+
+
+→ biết ngay driver thiếu .video_ops.
+
+Nếu muốn log trực tiếp trong driver
+
+Trong wn2640_s_stream thêm:
+
+pr_info("WN2640: s_stream %d\n", enable);
+
+
+Trong wn2640_set_fmt thêm:
+
+pr_info("WN2640: set_fmt %dx%d\n", format->format.width, format->format.height);
+
+
+Build lại, boot lại.
+
+
+các câu lệnh check: v4l2-ctl -d /dev/video0 --all
+v4l2-ctl -d /dev/video0 --list-formats-ext
+v4l2-ctl -d /dev/video0 --get-fmt-video
+
+✅ Cách đúng (rất quan trọng)
+Bước 1 — copy vào đúng chỗ
+
+Từ máy build:
+
+scp imx219.ko root@10.86.27.213:/boot/modules/6.12.20/kernel/drivers/media/i2c/
+
+Bước 2 — trên board
+depmod -a
+sync
+reboot
+
+Bước 3 — kiểm tra kernel đang load file nào
+
+Sau reboot:
+
+modinfo imx219 | grep filename
+
+
+Phải ra:
+
+/lib/modules/6.12.20/...
+
+
+nhưng hash/md5 phải trùng với file bạn build.
+
+Kiểm tra chắc ăn:
+
+md5sum /boot/modules/6.12.20/kernel/drivers/media/i2c/imx219.ko
+md5sum /lib/modules/6.12.20/kernel/drivers/media/i2c/imx219.ko
+
+echo 4ae00000.csi > /sys/bus/platform/drivers/dwc-mipi-csi2/unbind
+rmmod dwc_mipi_csi2
+v4l2-ctl --stream-mmap -d /dev/video0
+
+
+echo 'file drivers/media/platform/nxp/imx-isi/* +p' \
+> /sys/kernel/debug/dynamic_debug/control
+
+
+
+🔹 Bước 1: bật test pattern (sensor)
+v4l2-ctl -d /dev/v4l-subdev3 --set-ctrl=test_pattern=1
+
+Kiểm tra lại:
+
+v4l2-ctl -d /dev/v4l-subdev3 --get-ctrl=test_pattern
+
+Phải ra:
+
+test_pattern: 1
+🔹 Bước 2: set format (RAW8 trước cho đơn giản)
+v4l2-ctl -d /dev/video0 \
+  --set-fmt-video=width=3280,height=2464,pixelformat=RGGB
+
+Check lại:
+
+v4l2-ctl -d /dev/video0 --get-fmt-video
+🔹 Bước 3: dump 1 frame (đây là lúc stream tự ON)
+v4l2-ctl -d /dev/video0 \
+  --stream-mmap=3 \
+  --stream-count=1 \
+  --stream-to=tp.raw
+
+ip addr add 10.86.27.200/24 dev eth0
+ip link set eth0 up
+dmesg | grep -i isi
+dmesg | grep -i csi
+
+
+đang debug đến chỗ ISI , có hàm trong staging, hàm còn lại trong nxp/platform, đang thêm dump register. 

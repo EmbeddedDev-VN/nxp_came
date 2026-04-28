@@ -1,0 +1,265 @@
+# HƯỚNG DẪN ĐẦY ĐỦ: CÀI DEBIAN + DESKTOP CHO NXP FRDM‑IMX93
+
+Tài liệu này tổng hợp **toàn bộ các bước đã làm**, từ **flash SD card → có mạng → sửa lỗi apt → cài Desktop/SSH**, dành cho **FRDM‑IMX93**.
+
+---
+
+## 1. Chuẩn bị
+
+* PC Linux (Ubuntu khuyến nghị)
+* Thẻ SD ≥ 16GB (nên Class 10)
+* FRDM‑IMX93
+* Kết nối Ethernet từ board → PC (PC chia mạng Wi‑Fi)
+
+---
+
+## 2. Tạo SD card Debian bằng flex‑installer
+
+### 2.1 Cài flex‑installer trên PC
+
+```bash
+wget http://www.nxp.com/lgfiles/sdk/lsdk2412/flex-installer
+chmod +x flex-installer
+sudo mv flex-installer /usr/bin
+```
+
+### 2.2 Ghi Debian image vào SD card
+
+⚠️ **Không tự chia phân vùng, không format ext4 thủ công**
+
+```bash
+sudo flex-installer -i pf -d /dev/sdX
+sudo flex-installer -i auto -d /dev/sdX -m imx93frdm
+```
+
+> `/dev/sdX` là SD card (ví dụ `/dev/sda`, kiểm tra bằng `lsblk`)
+
+---
+
+## 3. Boot board & đăng nhập
+
+* Cắm SD vào FRDM‑IMX93
+* Boot
+* Đăng nhập local console (root)
+
+---
+
+## 4. Thiết lập mạng (rất quan trọng)
+
+### 4.1 Trên board: xin IP DHCP
+
+```bash
+dhclient -i end0
+```
+
+Kiểm tra:
+
+```bash
+ip a
+ip route
+```
+
+Board thường có IP dạng `10.42.0.x`
+
+---
+
+### 4.2 Trên PC: bật chia mạng (NAT)
+
+#### Bật IP forwarding
+
+```bash
+sudo sysctl -w net.ipv4.ip_forward=1
+```
+
+#### Kiểm tra interface
+
+* Ethernet nối board: **enp0s31f6**
+* Wi‑Fi ra Internet: **wlx503dd16d1fec**
+
+#### Thêm iptables NAT
+
+```bash
+sudo iptables -t nat -A POSTROUTING -o wlx503dd16d1fec -j MASQUERADE
+
+sudo iptables -A FORWARD -i wlx503dd16d1fec -o enp0s31f6 -m state --state RELATED,ESTABLISHED -j ACCEPT
+sudo iptables -A FORWARD -i enp0s31f6 -o wlx503dd16d1fec -j ACCEPT
+
+sudo iptables -P FORWARD ACCEPT
+```
+
+### 4.3 Test mạng trên board
+
+```bash
+ping -c 3 8.8.8.8
+```
+
+✔️ Ping được = có Internet
+
+---
+
+## 5. Fix lỗi APT (Debian repo + thời gian)
+
+### 5.1 Sửa sources.list (không có nano)
+
+```bash
+cat << 'EOF' > /etc/apt/sources.list
+deb http://deb.debian.org/debian bookworm main contrib non-free non-free-firmware
+deb http://deb.debian.org/debian bookworm-updates main contrib non-free non-free-firmware
+deb http://security.debian.org/debian-security bookworm-security main contrib non-free non-free-firmware
+EOF
+```
+
+⚠️ **Không dùng trixie / testing**
+
+---
+
+### 5.2 Fix lỗi "not live until 2026" (sai giờ)
+
+FRDM‑IMX93 **không có RTC**, phải set tay:
+
+```bash
+date -s "15 Jan 2026 16:00:00"
+```
+
+---
+
+### 5.3 Cập nhật apt
+
+```bash
+apt clean
+apt update
+```
+
+---
+
+## 6. Cài Desktop hoặc Server
+
+### 6.1 Cài **Desktop (GNOME GUI)**
+
+```bash
+debian-post-install-pkg desktop
+```
+
+* Sẽ tải **500–1000+ package**
+* Thời gian: **20–60 phút** (tuỳ SD & mạng)
+* Thấy `Get:733` là **bình thường**
+* Log `tried to start delayed item but failed` → **bỏ qua**
+
+---
+
+### 6.2 Chỉ cài Server (không GUI)
+
+```bash
+debian-post-install-pkg server
+```
+
+---
+
+## 7. Cài SSH
+
+```bash
+apt install openssh-server
+systemctl enable ssh
+systemctl start ssh
+```
+
+Từ PC:
+
+```bash
+ssh root@10.42.0.x
+```
+Đường dẫn:
+
+/etc/systemd/network/10-eth0.network
+
+
+Nội dung hoàn chỉnh (copy nguyên file này):
+
+[Match]
+Name=eth0
+
+[Network]
+Address=10.86.27.133/24
+Gateway=10.86.27.1
+DNS=8.8.8.8
+DNS=1.1.1.1
+
+🛠️ LỆNH TẠO / SỬA FILE (ngắn gọn)
+vi /etc/systemd/network/10-eth0.network
+
+
+Nhấn i → dán nội dung trên
+
+Nhấn ESC → :wq → Enter
+
+⚠️ DÒNG DỌN DẸP (CHỈ LÀM 1 LẦN)
+
+Vô hiệu file mạng mặc định của NXP (tránh xung đột):
+
+ln -sf /dev/null /etc/systemd/network/80-wired.network
+
+🔄 ÁP DỤNG
+systemctl restart systemd-networkd
+
+---
+
+## 8. Lưu ý Qt / Package hay lỗi
+
+* ❌ `qt6-svg-plugins` (KHÔNG tồn tại)
+* ✅ Dùng:
+
+```bash
+apt install qt6-svg
+```
+
+---
+
+## 9. Sau khi cài xong
+
+```bash
+reboot
+```
+
+* Có GUI → OK
+* Không GUI → kiểm tra:
+
+```bash
+systemctl --failed
+```
+
+---
+
+## 10. Tóm tắt nhanh
+
+| Việc                            | Trạng thái |
+| ------------------------------- | ---------- |
+| Flash SD bằng flex-installer    | ✅          |
+| DHCP end0                       | ✅          |
+| NAT trên PC                     | ✅          |
+| Repo bookworm                   | ✅          |
+| Fix thời gian                   | ✅          |
+| debian-post-install-pkg desktop | ✅          |
+| SSH hoạt động                   | ✅          |
+
+---
+
+## 11. Ghi nhớ quan trọng
+
+* Debian embedded ≠ Debian PC
+* Desktop **nặng**, server **nhẹ**
+* Log warning ≠ lỗi
+* Sai interface NAT là lỗi hay gặp nhất
+
+---
+
+👉 Tài liệu này đủ để bạn **flash lại từ đầu → có GUI + SSH ổn định**.
+
+Nếu bạn muốn mở rộng:
+
+* Qt / Wayland / EGLFS
+* Firefox / Chromium
+* GoPoint demo
+* Backup image đã cài xong
+
+➡️ nói mình hướng tiếp theo.
+

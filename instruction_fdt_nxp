@@ -1,0 +1,137 @@
+1️⃣ FDT LÀ GÌ? (GIẢI THÍCH TỪ GỐC)
+🔹 Vấn đề gốc của Linux kernel
+
+Kernel không biết phần cứng cụ thể của board:
+
+có camera không?
+
+i2c bus nào?
+
+gpio nào?
+
+mipi-csi nối ra sao?
+
+👉 Thay vì hardcode vào kernel, Linux dùng Device Tree
+
+🔹 Device Tree (DT) là gì?
+
+Device Tree = mô tả phần cứng bằng dữ liệu, KHÔNG phải code
+
+Ví dụ (ý nghĩa, không phải cú pháp):
+
+Board có:
+- I2C bus 1
+- Trên I2C có camera AP1302 địa chỉ 0x3c
+- Camera xuất dữ liệu sang CSI
+- CSI nối vào ISI
+
+🔹 FDT là gì?
+Tên	Ý nghĩa
+DTS	Device Tree Source (file text)
+DTB	Device Tree Blob (binary)
+FDT	Flattened Device Tree (DTB khi đã load vào RAM)
+
+👉 FDT = DTB đã được kernel / u-boot load vào bộ nhớ
+
+2️⃣ QUÁ TRÌNH TẠO FDT DIỄN RA NHƯ THẾ NÀO?
+🧠 Boot flow rút gọn trên i.MX93
+U-Boot
+  ├─ load kernel Image
+  ├─ load DTB → RAM
+  ├─ (optional) apply overlay
+  └─ jump vào kernel
+Kernel
+  ├─ parse FDT
+  ├─ tạo device model
+  ├─ probe driver
+  └─ tạo /dev/*
+
+🔹 Chính xác ở u-boot:
+fatload mmc 1:1 ${fdt_addr_r} imx93-11x11-frdm.dtb
+
+
+👉 Lúc này:
+
+DTB nằm trong RAM
+
+Được gọi là FDT
+
+3️⃣ DEVICE TREE OVERLAY LÀ GÌ?
+❓ Tại sao cần overlay?
+
+Bạn không muốn:
+
+build 10 file dtb cho 10 loại camera
+
+flash lại image mỗi lần đổi phần cứng
+
+👉 Overlay = miếng vá lên DT gốc
+
+🔹 Overlay làm gì?
+
+Overlay có thể:
+
+thêm node
+
+enable node
+
+override property
+
+Ví dụ:
+
+&csi {
+    status = "okay";
+};
+
+
+Hoặc:
+
+&i2c3 {
+    ap1302: camera@3c {
+        compatible = "onsemi,ap1302";
+        ...
+    };
+};
+
+4️⃣ OVERLAY ĐƯỢC ADD VÀO FDT NHƯ THẾ NÀO?
+
+Đây là điểm mấu chốt bạn đang hỏi 👇
+
+🔹 U-Boot KHÔNG load overlay tự động
+
+U-Boot chỉ load DTB gốc.
+
+Overlay chỉ được add khi bạn gọi lệnh fdt apply
+
+🔹 Cơ chế kỹ thuật thật sự
+
+Giả sử:
+
+Thành phần	Địa chỉ RAM
+DTB gốc	fdt_addr_r
+DTBO	fdtovaddr
+Lệnh thực tế:
+fdt addr ${fdt_addr_r}
+fdt resize 16384
+fatload mmc 1:1 ${fdtovaddr} imx93-cam-basic.dtbo
+fdt apply ${fdtovaddr}
+
+Ý nghĩa:
+Lệnh	Làm gì
+fdt addr	trỏ tới FDT hiện tại
+fdt resize	mở rộng bộ nhớ để patch
+fatload	load dtbo vào RAM
+fdt apply	merge dtbo → fdt
+
+👉 Sau dòng fdt apply
+➡️ FDT trong RAM đã bị thay đổi
+
+5️⃣ KERNEL CÓ BIẾT GÌ VỀ OVERLAY KHÔNG?
+
+❗ Kernel KHÔNG BIẾT overlay tồn tại
+
+Kernel chỉ:
+
+đọc FDT cuối cùng trong RAM
+
+Overlay chỉ là cách u-boot sửa dữ liệu trước khi giao cho kernel

@@ -1,0 +1,52 @@
+✅ Bước 1 — Tạo file static đúng chuẩn
+
+Không cần gõ ký tự [ — dùng lệnh này
+
+mkdir -p /etc/systemd/network
+
+cat << 'EOF' > /etc/systemd/network/01-eth0-static.network
+[Match]
+Name=eth0
+
+[Network]
+DHCP=no
+LinkLocalAddressing=no
+Address=10.86.27.142/24
+Gateway=10.86.27.1
+DNS=8.8.8.8
+EOF
+
+✅ Bước 2 — Mask TOÀN BỘ các file DHCP mặc định của NXP
+
+Đây là phần quan trọng nhất (thứ gây ra 2 IP).
+
+ln -s /dev/null /etc/systemd/network/80-wired.network
+ln -s /dev/null /etc/systemd/network/80-container-host0.network
+ln -s /dev/null /etc/systemd/network/80-container-host0-tun.network
+
+
+3 file này đều match Type=ether nên đều bật DHCP cho eth0.
+
+✅ Bước 3 — Làm sạch IP cũ và restart network
+ip addr flush dev eth0
+systemctl restart systemd-networkd
+
+✅ Bước 4 — Kiểm tra
+ip a
+
+
+Kết quả đúng phải là:
+
+inet 10.86.27.142/24
+
+
+Không còn:
+
+IP thứ hai
+
+chữ dynamic
+
+DHCP
+
+✅ Bước 5 — Reboot kiểm tra lại
+reboot

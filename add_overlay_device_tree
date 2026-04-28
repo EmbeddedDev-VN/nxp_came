@@ -1,0 +1,160 @@
+📘 HƯỚNG DẪN LOAD DTB / DTBO TRÊN i.MX93 (U-Boot + EXT4)
+
+Áp dụng cho: i.MX93 FRDM / EVK, kernel mới (6.x), /boot là ext4
+Dùng cho camera / LVDS / overlay nói chung
+
+I. BỐI CẢNH THỰC TẾ CỦA BẠN (ĐÃ XÁC NHẬN)
+
+Boot device: eMMC / SD
+
+/boot mount là:
+
+/dev/mmcblk1p1 on /boot type ext4
+
+
+DTB nằm tại:
+
+/boot/imx93-11x11-frdm.dtb
+
+
+Overlay:
+
+/boot/imx93-cam-basic.dtbo
+
+
+➡️ U-Boot không được dùng fatload
+
+II. SỬA U-BOOT LOAD DTB (BẮT BUỘC)
+🔴 LỖI GỐC
+loadfdt=fatload mmc ${mmcdev}:${mmcpart} ...
+
+
+→ /boot là EXT4 ⇒ fatload sẽ FAIL
+
+✅ SỬA ĐÚNG
+1️⃣ Vào U-Boot console
+2️⃣ Set lại loadfdt
+setenv loadfdt 'ext4load mmc ${mmcdev}:${mmcpart} ${fdt_addr_r} ${fdtfile}'
+
+3️⃣ Test ngay
+run loadfdt
+
+
+✔️ Kết quả đúng:
+
+xxxxx bytes read in xx ms
+
+
+❌ Nếu vẫn lỗi → dừng lại check mục IV
+
+4️⃣ Gán FDT address
+fdt addr ${fdt_addr_r}
+fdt print /
+
+
+✔️ Nếu in được tree → DTB OK
+
+5️⃣ Lưu vĩnh viễn
+saveenv
+
+III. APPLY DTBO (CAMERA / LVDS / BẤT KỲ OVERLAY)
+1️⃣ Resize FDT (bắt buộc)
+fdt resize 16384
+
+2️⃣ Load DTBO
+setexpr fdtovaddr ${fdt_addr_r} + 0x100000
+ext4load mmc 1:1 ${fdtovaddr} imx93-cam-basic.dtbo
+
+
+✔️ Phải thấy:
+
+xxxx bytes read
+
+3️⃣ Apply overlay
+fdt apply ${fdtovaddr}
+
+
+✔️ Không có error = OK
+
+4️⃣ Check overlay đã gắn chưa
+
+Ví dụ camera gắn vào CSI:
+
+fdt print /soc@0
+
+
+Hoặc check node cụ thể:
+
+fdt print /soc@0/csi@...
+
+IV. CHECKLIST DEBUG (THEO THỨ TỰ – RẤT QUAN TRỌNG)
+✅ CHECK 1 – MMC & PARTITION
+mmc list
+mmc dev 1
+
+
+✔️ Thấy mmc1 is current device
+
+✅ CHECK 2 – FILESYSTEM
+ext4ls mmc 1:1
+
+
+✔️ Phải thấy:
+
+imx93-11x11-frdm.dtb
+imx93-cam-basic.dtbo
+
+
+❌ Nếu không thấy → file copy sai partition
+
+✅ CHECK 3 – LOAD DTB THỦ CÔNG
+ext4load mmc 1:1 ${fdt_addr_r} imx93-11x11-frdm.dtb
+fdt addr ${fdt_addr_r}
+fdt print /model
+
+
+✔️ Nếu in model → DTB OK
+
+✅ CHECK 4 – DTBO HỢP LỆ
+
+Trên PC build:
+
+fdtdump imx93-cam-basic.dtbo | less
+
+
+✔️ Phải thấy:
+
+__overlay__
+target = <&xxx>
+
+
+❌ Nếu không có target → overlay sai format
+
+✅ CHECK 5 – KERNEL NHẬN OVERLAY
+
+Sau khi boot Linux:
+
+dmesg | grep -i csi
+dmesg | grep -i camera
+
+
+Hoặc:
+
+ls /proc/device-tree
+
+
+III. CẤU HÌNH TỰ ĐỘNG (MỤC TIÊU CỦA BẠN)
+1️⃣ Tạo loadoverlay (EXT4 version)
+setenv loadoverlay \
+'fdt resize 16384; \
+ setexpr fdtovaddr ${fdt_addr_r} + 0x100000; \
+ if ext4load mmc ${mmcdev}:${mmcpart} ${fdtovaddr} imx93-frdm-external-isp.dtbo; then \
+   echo "Applying DT overlay..."; \
+   fdt apply ${fdtovaddr}; \
+ else \
+   echo "No overlay found"; \
+ fi'
+
+2️⃣ Sửa mmcboot (QUAN TRỌNG)
+setenv mmcboot 'run mmcargs; run loadfdt; run loadoverlay; run boot_os'
+saveenv

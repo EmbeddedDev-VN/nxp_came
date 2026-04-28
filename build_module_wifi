@@ -1,0 +1,109 @@
+🟦 TẦNG 1 – Kernel module (driver)
+1️⃣ Các module chính
+Module	Vai trò
+mlan.ko	Core MAC layer của NXP
+moal.ko	OS abstraction layer (Linux glue)
+btnxpuart	Bluetooth UART
+
+📍 Nằm tại:
+
+/lib/modules/6.12.20/extra/
+2️⃣ Load driver Wi-Fi
+modprobe moal mod_para=nxp/wifi_mod_para.conf
+
+👉 Lúc này kernel làm:
+
+Load moal.ko
+
+Kéo theo mlan.ko
+
+Đọc module parameter file
+
+Xác định chip là SDIW612
+
+Log đúng:
+
+SDIW612: init module param from usr cfg
+card_type: SDIW612
+🟦 TẦNG 2 – Module parameter file (wifi_mod_para.conf)
+
+📍 File thật sự:
+
+/lib/firmware/nxp/wifi_mod_para.conf
+
+⚠️ Bạn từng bị lỗi vì:
+
+wifi_mod_para.conf.txt
+
+Driver chỉ đọc đúng tên .conf
+
+Nội dung file làm gì?
+
+Ví dụ:
+
+SDIW612 = {
+    cfg80211_wext=0xf
+    max_vir_bss=1
+    fw_name=nxp/sduart_nw61x_v1.bin.se
+}
+
+👉 File này quyết định:
+
+Mode STA / AP
+
+Firmware nào được load
+
+Bao nhiêu interface (mlan0, uap0, wfd0)
+
+🟦 TẦNG 3 – Firmware Wi-Fi (CỰC KỲ QUAN TRỌNG)
+Firmware được chỉ định trong conf:
+fw_name=nxp/sduart_nw61x_v1.bin.se
+
+📍 Phải tồn tại tại:
+
+/lib/firmware/nxp/sduart_nw61x_v1.bin.se
+
+👉 Kernel gọi:
+
+request_firmware("nxp/sduart_nw61x_v1.bin.se")
+
+Nếu thiếu → driver load xong nhưng không có radio
+
+Log thành công:
+Request firmware: nxp/sduart_nw61x_v1.bin.se
+Attach mlan adapter operations
+🟦 TẦNG 4 – Tạo network interface (kernel networking)
+
+Sau khi firmware chạy → driver đăng ký interface với kernel:
+
+iw dev
+
+Bạn thấy:
+
+mlan0   (STA)
+uap0    (AP)
+wfd0    (P2P)
+
+👉 Lúc này kernel network stack đã sẵn sàng
+
+🟦 TẦNG 5 – User space Wi-Fi control
+1️⃣ wpa_supplicant (STA mode)
+wpa_passphrase "SSID" "password" > /etc/wpa_supplicant.conf
+wpa_supplicant -B -i mlan0 -c /etc/wpa_supplicant.conf
+
+Vai trò:
+
+Quét AP
+
+WPA2/WPA3 handshake
+
+Quản lý key
+
+2️⃣ DHCP – lấy IP
+dhclient -i mlan0
+
+👉 Bạn đã nhận được:
+wpa_passphrase "Iphone2" "Namtu2002" > /etc/wpa_supplicant.conf 
+wpa_supplicant -B -i mlan0 -c /etc/wpa_supplicant.conf
+
+inet 172.20.10.2/28

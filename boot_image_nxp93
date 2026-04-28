@@ -1,0 +1,120 @@
+https://developer.technexion.com/docs/embedded-software/linux/debian/usages-guides/how-to-build-and-deploy-debian-using-flexbuild
+Source Code Retrieval
+
+$ git clone https://github.com/TechNexion/tn_debian_flexbuild.git
+$ cd tn_debian_flexbuild
+
+Setting Up the Docker Build Environment
+
+Host:
+
+$ . setup.env
+$ bld docker   (create or attach to docker)
+
+in docker: ( check if the prompt is [root@fbdebian tn_debian_flexbuild])
+
+$ . setup.env
+$ bld host-dep (install docker dependent packages)
+
+Select one of the following:
+A. Automated Build of Debian 12 for Target Board
+
+===EDM-IMX93===
+
+$ bld -m imx93-edm
+
+===EDM-G-IMX8MP===
+
+$ bld -m imx8mp-edm-g
+
+===EDM-G-IMX8MM===
+
+$ bld -m imx8mm-edm-g
+
+===AXON-IMX93===
+
+$ bld -m imx93-axon
+
+===AXON-IMX8MP===
+
+$ bld -m imx8mp-axon
+
+===PICO-IMX8MM===
+
+$ bld -m imx8mm-pico
+
+B. step by step build of Debian 12
+info
+
+Use -p IMX will build all platforms of the i.MX. Swap -p IMX to -m <machine> to contain only that machine's components.
+
+General RootFS
+
+    download RootFS
+    build NXP-specific components(apps)
+    merge
+    pack RootFS
+
+# create general rootfs with NXP-specific components all IMX platforms
+$ bld rfs -p IMX               # create rootfs with debian desktop, for other rootfs: [-r debian:server | -r debian:base | -r poky:tiny ]
+$ bld apps -p IMX              # create NXP-specific components(apps) for all IMX platforms, depends on rootfs created above
+$ bld merge-apps -p IMX        # merge NXP-specific components(apps) to rootfs.
+$ bld packrfs -p IMX           # pack rootfs to 'build_lsdk2412>/images/'
+
+Boot partition
+
+# create all boot image for all IMX platforms
+$ bld boot -p IMX              # create boot partitions for all IMX pltforms to 'build_lsdk2412>/images/'
+
+Bootable firmware
+
+# create all firmware image for all IMX platforms
+$ bld fwall -p IMX             # create all fw for all IMX platforms to 'build_lsdk2412>/images/'
+
+Go to build image folder
+
+$ cd build_lsdk2412/images/
+
+Flash directly to block device(/dev/sd):
+
+Format block device
+
+$ flex-installer -i pf -d /dev/sd<x>
+
+== For EDM-IMX93 ==
+
+$ flex-installer -m imx93-edm -d /dev/sd<X> -b boot_IMX_arm64_imx93-edm_lts_6.6.52 -f firmware_imx93-edm_sdboot.img -r rootfs_lsdk2412_debian_desktop_arm64.tar.zst
+
+== For EDM-G-IMX8MP ==
+
+$ flex-installer -m imx8mp-edm-g -d /dev/sd<X> -b boot_IMX_arm64_imx8mp-edm-g_lts_6.6.52 -f firmware_imx8mp-edm-g_sdboot.img -r rootfs_lsdk2412_debian_desktop_arm64.tar.zst
+
+== For EDM-G-IMX8MM ==
+
+$ flex-installer -m imx8mm-edm-g -d /dev/sd<X> -b boot_IMX_arm64_imx8mm-edm-g_lts_6.6.52 -f firmware_imx8mm-edm-g_sdboot.img -r rootfs_l2412_debian_desktop_arm64.tar.zst
+
+== For AXON-IMX93 ==
+
+$ flex-installer -m imx93-axon -d /dev/sd<X> -b boot_IMX_arm64_imx93-axon_lts_6.6.52 -f firmware_imx93-axon_sdboot.img -r rootfs_lsdk2412_debian_desktop_arm64.tar.zst
+
+== For AXON-IMX8MP ==
+
+$ flex-installer -m imx8mp-axon -d /dev/sd<X> -b boot_IMX_arm64_imx8mp-axon_lts_6.6.52 -f firmware_imx8mp-axon_sdboot.img -r rootfs_lsdk2412_debian_desktop_arm64.tar.zst
+
+== For PICO-IMX8MM ==
+
+$ flex-installer -m imx8mm-pico -d /dev/sd<X> -b boot_IMX_arm64_imx8mm-pico_lts_6.6.52 -f firmware_imx8mm-pico_sdboot.img -r rootfs_l2412_debian_desktop_arm64.tar.zst
+
+Create sdcard image (8GB size image named sdcard.wic):
+
+== For EDM-IMX93 ==
+
+$ flex-installer -m imx93-edm -i mkwic -b boot_IMX_arm64_imx93-edm_lts_6.6.52 -f firmware_imx93-edm_sdboot.img -r rootfs_lsdk2412_debian_desktop_arm64.tar.zst
+
+== For EDM-G-IMX8MP ==
+
+$ flex-installer -m imx8mp-edm-g -i mkwic -b boot_IMX_arm64_imx8mp-edm-g_lts_6.6.52 -f firmware_imx8mp-edm-g_sdboot.img -r rootfs_lsdk2412_debian_desktop_arm64.tar.zst
+
+== For EDM-G-IMX8MM ==
+
+$ flex-installer -m imx8mm-edm-g -i mkwic -b boot_IMX_arm64_imx8mm-edm-
